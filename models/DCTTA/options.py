@@ -7,7 +7,6 @@ parser.add_argument('--cuda', type=int, default=0)
 
 parser.add_argument('--epochs', type=int, default=1, help='maximum number of epochs to train the total model.')
 parser.add_argument('--batch_size', type=int,default=1,help="Batch size to use per GPU")
-# parser.add_argument('--lr', type=float, default=2e-4, help='learning rate of encoder.')
 parser.add_argument('--lr', type=float, default=2e-4, help='learning rate of encoder.')
 parser.add_argument('--betas', type=tuple, default=(0.9, 0.999), help='ADAM beta')
 parser.add_argument('--fisher_ratio', type=float, default=0.6, help='threshold of stochastic restoration')
@@ -24,15 +23,16 @@ parser.add_argument('--derain_dir', type=str, default='/data/nsh/DATA/Rain100H/L
                     help='where training images of deraining saves.')
 parser.add_argument('--dehaze_dir', type=str, default='/data/nsh/DATA/O-HAZY_resize/',
                     help='where training images of dehazing saves.')
-
-
-
+parser.add_argument('--lq_dir', type=str, default='testdata/ATSyn10/LQ')
+parser.add_argument('--gt_dir', type=str, default='testdata/ATSyn10/GT')
+parser.add_argument('--out_dir', type=str, default='../../results/images/PromptIR-DCTTA/ATSyn_static')
 
 parser.add_argument('--output_path', type=str, default="output/", help='output save path')
 parser.add_argument('--ckpt_path', type=str, default="ckpt/", help='checkpoint save path')
 parser.add_argument("--wblogger",type=str,default="none",help = "Determine to log to wandb or not and the project name")
 parser.add_argument("--ckpt_dir",type=str,default="train_ckpt",help = "Name of the Directory where the checkpoint is to be saved")
 parser.add_argument("--num_gpus",type=int,default= 1,help = "Number of GPUs to use for training")
+parser.add_argument('--no_adapt', action='store_true', help='skip adaptation (evaluate the unadapted model)')
 
 ###############
 parser.add_argument('--iterations', type=int, default=1, help='the number of iterations to adapt on each test image')

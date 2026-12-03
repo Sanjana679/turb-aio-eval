@@ -1,32 +1,27 @@
-import subprocess
-from tqdm import tqdm
-from torch.nn import init
+import logging
+import os
+import random
+from copy import deepcopy
+
+import numpy as np
 import torch
-import torch.nn as nn
-import torch.optim as optim
+import tta
+from net.model import PromptIR
+from options import options as opt
+from RDDM.net import ResidualDiffusionModel
+from torch import nn, optim
+from torch.nn import init
 from torch.utils.data import DataLoader
 from torchvision import models, transforms
-from utils.dataset_utils import PromptTrainDataset, PairedImageDataset, PromptTrainDataset_Simple
-from net.model import PromptIR
-from utils.schedulers import LinearWarmupCosineAnnealingLR
+from tqdm import tqdm
+from utils.dataset_utils import (
+    PairedImageDataset,
+    PromptTrainDataset_Simple,
+)
 from utils.image_io import save_image_tensor
-import numpy as np
-import wandb
-from options import options as opt
-from lightning.pytorch.loggers import WandbLogger,TensorBoardLogger
-import tta
-from copy import deepcopy
-import utils.utils_tta as util
 from utils.val_utils import AverageMeter, compute_psnr_ssim
-import os
-import torch
-import logging
-import random
-from RDDM.net import ResidualDiffusionModel
 
-from net.model import StudentModel
-
-
+DEVICE = torch.device(os.environ.get("DEVICE", "mps" if torch.backends.mps.is_available() else "cpu"))
 
 log_filename = 'train.log'
 logging.basicConfig(
@@ -197,10 +192,10 @@ def main(opt):
 
     os.environ["CUDA_VISIBLE_DEVICES"] = "4"
 
-    device = torch.device("cuda")
+    device = DEVICE
 
-    lq_dir = '/data2/tn/code/work_tta/DCTTA/testdata/Rain100H/LQ'
-    gt_dir = '/data2/tn/code/work_tta/DCTTA/testdata/Rain100H/GT'
+    lq_dir = opt.lq_dir
+    gt_dir = opt.gt_dir
 
 
     trainset = PromptTrainDataset_Simple(lq_dir, gt_dir, patch_size=320) 
@@ -228,8 +223,8 @@ def main(opt):
 
     origin_model = deepcopy(model)
 
-    model = model.cuda()
-    origin_model = origin_model.cuda()
+    model = model.to(DEVICE)
+    origin_model = origin_model.to(DEVICE)
     tta_model = setup_tta(opt, model,logger)
     
     degeneration_model = Degradation(opt).to(device)
@@ -237,13 +232,16 @@ def main(opt):
     ##############compute fisher
 
     if opt.compute_fisher:
-        logger.info(f"-------------compute fisher to select the important params--------------")
+        logger.info("-------------compute fisher to select the important params--------------")
         tta_model.compute_fisher(train_loader)
             
 
     for batch_idx, (de_id, degrad_patch,clean_patch) in tqdm(enumerate(train_loader), total=len(train_loader), desc="Training Progress"):
-        degrad_patch= degrad_patch.cuda()
-        clean_patch = clean_patch.cuda()
+        if opt.no_adapt:
+            break
+        
+        degrad_patch= degrad_patch.to(DEVICE)
+        clean_patch = clean_patch.to(DEVICE)
 
         # 执行 TTA
         # print("!!!!!!!!!300",degrad_patch.shape)
@@ -252,10 +250,10 @@ def main(opt):
         restored = tta_model(train_loader, degrad_patch, de_id, degeneration_model)
         
 
-    logger.info(f"-------------保存模型--------------")
+    logger.info("-------------保存模型--------------")
     # tta_model.save(batch_idx, ckpt_name="promptir_3task_tta.ckpt")
 
-    logger.info(f"-------------开始推理与评估--------------")
+    logger.info("-------------开始推理与评估--------------")
 
     testset = PairedImageDataset(lq_dir, gt_dir)   # ← 新增部分
     test_loader = DataLoader(
@@ -274,8 +272,8 @@ def main(opt):
     # 这里可以用相同的 train_loader，也可以加载新的 test_loader
     
     for batch_idx, (de_id, degrad_patch, clean_patch) in tqdm(enumerate(test_loader), total=len(test_loader), desc="Evaluation Progress"):
-        degrad_patch = degrad_patch.cuda()
-        clean_patch = clean_patch.cuda()
+        degrad_patch = degrad_patch.to(DEVICE)
+        clean_patch = clean_patch.to(DEVICE)
 
         # 前向推理（恢复图像）
         with torch.no_grad():
@@ -286,14 +284,17 @@ def main(opt):
         ssim_meter.update(ssim)
 
         # 保存恢复图像
-        output_path = '/data2/tn/code/work_tta/DCTTA/results/Rain100H_DCTTA/'
-        subprocess.check_output(['mkdir', '-p', output_path])
-        save_image_tensor(restored, output_path + de_id[0].split('.')[0] + ".png")
-
+        # output_path = '/data2/tn/code/work_tta/DCTTA/results/Rain100H_DCTTA/'
+        # subprocess.check_output(['mkdir', '-p', output_path])
+        group = os.path.splitext(de_id[0])[0]
+        out_file = os.path.join(opt.out_dir, group, "turb", "0.png")
+        os.makedirs(os.path.dirname(out_file), exist_ok=True)
+        save_image_tensor(restored.clamp(0, 1), out_file)
+        
     logger.info(f"平均PSNR: {psnr_meter.avg:.3f}, 平均SSIM: {ssim_meter.avg:.4f}")
     print(f"平均PSNR: {psnr_meter.avg:.3f}, 平均SSIM: {ssim_meter.avg:.4f}")
-    logger.info(f"-------------推理完成，结果已保存--------------")
-    logger.info(f"-------------TTA完成--------------")
+    logger.info("-------------推理完成，结果已保存--------------")
+    logger.info("-------------TTA完成--------------")
 
 
     

@@ -3,31 +3,15 @@
 ## https://arxiv.org/abs/2306.13090
 
 
-import torch, torchvision
-# print(torch.__version__)
-import torch.nn as nn
-import torch.nn.functional as F
-from pdb import set_trace as stx
+import math
 import numbers
 
+import torch
+import torch.nn.functional as F
 from einops import rearrange
-from einops.layers.torch import Rearrange
-import time
-import math
 
-
-import clip
-import os
-import sys
-from net.arch_util import LayerNorm2d
-from net.local_arch import Local_Base
-import torchvision.transforms as transforms
-from huggingface_hub import PyTorchModelHubMixin
-
-
-
-
-
+# print(torch.__version__)
+from torch import nn
 
 # from .wat import WAT
 
@@ -42,7 +26,7 @@ def to_4d(x,h,w):
 
 class BiasFree_LayerNorm(nn.Module):
     def __init__(self, normalized_shape):
-        super(BiasFree_LayerNorm, self).__init__()
+        super().__init__()
         if isinstance(normalized_shape, numbers.Integral):
             normalized_shape = (normalized_shape,)
         normalized_shape = torch.Size(normalized_shape)
@@ -62,7 +46,7 @@ class BiasFree_LayerNorm(nn.Module):
 
 class WithBias_LayerNorm(nn.Module):
     def __init__(self, normalized_shape):
-        super(WithBias_LayerNorm, self).__init__()
+        super().__init__()
         if isinstance(normalized_shape, numbers.Integral):
             normalized_shape = (normalized_shape,)
         normalized_shape = torch.Size(normalized_shape)
@@ -81,7 +65,7 @@ class WithBias_LayerNorm(nn.Module):
 
 class LayerNorm(nn.Module):
     def __init__(self, dim, LayerNorm_type):
-        super(LayerNorm, self).__init__()
+        super().__init__()
         if LayerNorm_type =='BiasFree':
             self.body = BiasFree_LayerNorm(dim)
         else:
@@ -97,7 +81,7 @@ class LayerNorm(nn.Module):
 ## Gated-Dconv Feed-Forward Network (GDFN)
 class FeedForward(nn.Module):
     def __init__(self, dim, ffn_expansion_factor, bias):
-        super(FeedForward, self).__init__()
+        super().__init__()
 
         hidden_features = int(dim*ffn_expansion_factor)
 
@@ -120,7 +104,7 @@ class FeedForward(nn.Module):
 ## Multi-DConv Head Transposed Self-Attention (MDTA)
 class Attention(nn.Module):
     def __init__(self, dim, num_heads, bias):
-        super(Attention, self).__init__()
+        super().__init__()
         self.num_heads = num_heads
         self.temperature = nn.Parameter(torch.ones(num_heads, 1, 1))
 
@@ -158,7 +142,7 @@ class Attention(nn.Module):
 class resblock(nn.Module):
     def __init__(self, dim):
 
-        super(resblock, self).__init__()
+        super().__init__()
         # self.norm = LayerNorm(dim, LayerNorm_type='BiasFree')
 
         self.body = nn.Sequential(nn.Conv2d(dim, dim, kernel_size=3, stride=1, padding=1, bias=False),
@@ -166,7 +150,7 @@ class resblock(nn.Module):
                                   nn.Conv2d(dim, dim, kernel_size=3, stride=1, padding=1, bias=False))
 
     def forward(self, x):
-        res = self.body((x))
+        res = self.body(x)
         res += x
         return res
 
@@ -175,7 +159,7 @@ class resblock(nn.Module):
 ## Resizing modules
 class Downsample(nn.Module):
     def __init__(self, n_feat):
-        super(Downsample, self).__init__()
+        super().__init__()
 
         self.body = nn.Sequential(nn.Conv2d(n_feat, n_feat//2, kernel_size=3, stride=1, padding=1, bias=False),
                                   nn.PixelUnshuffle(2))
@@ -185,7 +169,7 @@ class Downsample(nn.Module):
 
 class Upsample(nn.Module):
     def __init__(self, n_feat):
-        super(Upsample, self).__init__()
+        super().__init__()
 
         self.body = nn.Sequential(nn.Conv2d(n_feat, n_feat*2, kernel_size=3, stride=1, padding=1, bias=False),
                                   nn.PixelShuffle(2))
@@ -198,7 +182,7 @@ class Upsample(nn.Module):
 ## Transformer Block
 class TransformerBlock(nn.Module):
     def __init__(self, dim, num_heads, ffn_expansion_factor, bias, LayerNorm_type):
-        super(TransformerBlock, self).__init__()
+        super().__init__()
 
         self.norm1 = LayerNorm(dim, LayerNorm_type)
         self.attn = Attention(dim, num_heads, bias)
@@ -217,7 +201,7 @@ class TransformerBlock(nn.Module):
 ## Overlapped image patch embedding with 3x3 Conv
 class OverlapPatchEmbed(nn.Module):
     def __init__(self, in_c=3, embed_dim=48, bias=False):
-        super(OverlapPatchEmbed, self).__init__()
+        super().__init__()
 
         self.proj = nn.Conv2d(in_c, embed_dim, kernel_size=3, stride=1, padding=1, bias=bias)
 
@@ -233,7 +217,7 @@ class OverlapPatchEmbed(nn.Module):
 ##---------- Prompt Gen Module -----------------------
 class PromptGenBlock(nn.Module):
     def __init__(self,prompt_dim=128,prompt_len=5,prompt_size = 96,lin_dim = 192):
-        super(PromptGenBlock,self).__init__()
+        super().__init__()
         self.prompt_param = nn.Parameter(torch.rand(1,prompt_len,prompt_dim,prompt_size,prompt_size))
         self.linear_layer = nn.Linear(lin_dim,prompt_len)
         self.conv3x3 = nn.Conv2d(prompt_dim,prompt_dim,kernel_size=3,stride=1,padding=1,bias=False)
@@ -271,7 +255,7 @@ class PromptIR(nn.Module):
         decoder = False,
     ):
 
-        super(PromptIR, self).__init__()
+        super().__init__()
 
         self.patch_embed = OverlapPatchEmbed(inp_channels, dim)
         
@@ -435,7 +419,7 @@ class PromptIR(nn.Module):
 
 class AirNet(nn.Module):
     def __init__(self, opt):
-        super(AirNet, self).__init__()
+        super().__init__()
 
         # Restorer
         self.R = DGRN(opt)
@@ -477,7 +461,7 @@ class MoCo(nn.Module):
         m: moco momentum of updating key encoder (default: 0.999)
         T: softmax temperature (default: 0.07)
         """
-        super(MoCo, self).__init__()
+        super().__init__()
 
         self.K = K
         self.m = m
@@ -634,7 +618,7 @@ def concat_all_gather(tensor):
 
 class ResBlock(nn.Module):
     def __init__(self, in_feat, out_feat, stride=1):
-        super(ResBlock, self).__init__()
+        super().__init__()
         self.backbone = nn.Sequential(
             nn.Conv2d(in_feat, out_feat, kernel_size=3, stride=stride, padding=1, bias=False),
             nn.BatchNorm2d(out_feat),
@@ -653,7 +637,7 @@ class ResBlock(nn.Module):
 
 class ResEncoder(nn.Module):
     def __init__(self):
-        super(ResEncoder, self).__init__()
+        super().__init__()
 
         self.E_pre = ResBlock(in_feat=3, out_feat=64, stride=1)
         self.E = nn.Sequential(
@@ -678,7 +662,7 @@ class ResEncoder(nn.Module):
 
 class CBDE(nn.Module):
     def __init__(self, opt):
-        super(CBDE, self).__init__()
+        super().__init__()
 
         dim = 256
 
@@ -704,7 +688,7 @@ def default_conv(in_channels, out_channels, kernel_size, bias=True):
 
 class DGM(nn.Module):
     def __init__(self, channels_in, channels_out, kernel_size):
-        super(DGM, self).__init__()
+        super().__init__()
         self.channels_out = channels_out
         self.channels_in = channels_in
         self.kernel_size = kernel_size
@@ -730,7 +714,7 @@ class DGM(nn.Module):
 
 class SFT_layer(nn.Module):
     def __init__(self, channels_in, channels_out):
-        super(SFT_layer, self).__init__()
+        super().__init__()
         self.conv_gamma = nn.Sequential(
             nn.Conv2d(channels_in, channels_out, 1, 1, 0, bias=False),
             nn.LeakyReLU(0.1, True),
@@ -755,7 +739,7 @@ class SFT_layer(nn.Module):
 
 class DGB(nn.Module):
     def __init__(self, conv, n_feat, kernel_size):
-        super(DGB, self).__init__()
+        super().__init__()
 
         # self.da_conv1 = DGM(n_feat, n_feat, kernel_size)
         # self.da_conv2 = DGM(n_feat, n_feat, kernel_size)
@@ -782,7 +766,7 @@ class DGB(nn.Module):
 
 class DGG(nn.Module):
     def __init__(self, conv, n_feat, kernel_size, n_blocks):
-        super(DGG, self).__init__()
+        super().__init__()
         self.n_blocks = n_blocks
         modules_body = [
             DGB(conv, n_feat, kernel_size) \
@@ -808,7 +792,7 @@ class DGG(nn.Module):
 
 class DGRN(nn.Module):
     def __init__(self, opt, conv=default_conv):
-        super(DGRN, self).__init__()
+        super().__init__()
 
         self.n_groups = 5
         n_blocks = 5
@@ -850,13 +834,16 @@ class DGRN(nn.Module):
 
 from torch.nn.modules.utils import _pair
 
-from mmcv.ops import modulated_deform_conv2d
+try:
+    from mmcv.ops import modulated_deform_conv2d
+except ImportError:
+    modulated_deform_conv2d = None   # only AirNet's DCN_layer uses this; PromptIR doesn't
 
 
 class DCN_layer(nn.Module):
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1,
                  groups=1, deformable_groups=1, bias=True, extra_offset_mask=True):
-        super(DCN_layer, self).__init__()
+        super().__init__()
         self.in_channels = in_channels
         self.out_channels = out_channels
         self.kernel_size = _pair(kernel_size)
@@ -968,7 +955,7 @@ def to_4d(x,h,w):
 
 class BiasFree_LayerNorm(nn.Module):
     def __init__(self, normalized_shape):
-        super(BiasFree_LayerNorm, self).__init__()
+        super().__init__()
         if isinstance(normalized_shape, numbers.Integral):
             normalized_shape = (normalized_shape,)
         normalized_shape = torch.Size(normalized_shape)
@@ -985,7 +972,7 @@ class BiasFree_LayerNorm(nn.Module):
 
 class WithBias_LayerNorm(nn.Module):
     def __init__(self, normalized_shape):
-        super(WithBias_LayerNorm, self).__init__()
+        super().__init__()
         if isinstance(normalized_shape, numbers.Integral):
             normalized_shape = (normalized_shape,)
         normalized_shape = torch.Size(normalized_shape)
@@ -1004,7 +991,7 @@ class WithBias_LayerNorm(nn.Module):
 
 class LayerNorm(nn.Module):
     def __init__(self, dim, LayerNorm_type):
-        super(LayerNorm, self).__init__()
+        super().__init__()
         if LayerNorm_type =='BiasFree':
             self.body = BiasFree_LayerNorm(dim)
         else:
@@ -1019,7 +1006,7 @@ class LayerNorm(nn.Module):
 ## Gated-Dconv Feed-Forward Network (GDFN)
 class FeedForward(nn.Module):
     def __init__(self, dim, ffn_expansion_factor, bias):
-        super(FeedForward, self).__init__()
+        super().__init__()
 
         hidden_features = int(dim*ffn_expansion_factor)
 
@@ -1041,7 +1028,7 @@ class FeedForward(nn.Module):
 ## Multi-DConv Head Transposed Self-Attention (MDTA)
 class Attention(nn.Module):
     def __init__(self, dim, num_heads, bias):
-        super(Attention, self).__init__()
+        super().__init__()
         self.num_heads = num_heads
         self.temperature = nn.Parameter(torch.ones(num_heads, 1, 1))
 
@@ -1077,7 +1064,7 @@ class Attention(nn.Module):
 ## Resizing modules
 class Downsample(nn.Module):
     def __init__(self, n_feat):
-        super(Downsample, self).__init__()
+        super().__init__()
 
         self.body = nn.Sequential(nn.Conv2d(n_feat, n_feat//2, kernel_size=3, stride=1, padding=1, bias=False),
                                   nn.PixelUnshuffle(2))
@@ -1087,7 +1074,7 @@ class Downsample(nn.Module):
 
 class Upsample(nn.Module):
     def __init__(self, n_feat):
-        super(Upsample, self).__init__()
+        super().__init__()
 
         self.body = nn.Sequential(nn.Conv2d(n_feat, n_feat*2, kernel_size=3, stride=1, padding=1, bias=False),
                                   nn.PixelShuffle(2))
@@ -1100,7 +1087,7 @@ class Upsample(nn.Module):
 ## Transformer Block
 class TransformerBlock(nn.Module):
     def __init__(self, dim, num_heads, ffn_expansion_factor, bias, LayerNorm_type):
-        super(TransformerBlock, self).__init__()
+        super().__init__()
 
         self.norm1 = LayerNorm(dim, LayerNorm_type)
         self.attn = Attention(dim, num_heads, bias)
@@ -1117,7 +1104,7 @@ class TransformerBlock(nn.Module):
 ## Channel-Wise Cross Attention (CA)
 class Chanel_Cross_Attention(nn.Module):
     def __init__(self, dim, num_head, bias):
-        super(Chanel_Cross_Attention, self).__init__()
+        super().__init__()
         self.num_head = num_head
         self.temperature = nn.Parameter(torch.ones(num_head, 1, 1), requires_grad=True)
 
@@ -1162,7 +1149,7 @@ class Chanel_Cross_Attention(nn.Module):
 ## Overlapped image patch embedding with 3x3 Conv
 class OverlapPatchEmbed(nn.Module):
     def __init__(self, in_c=3, embed_dim=48, bias=False):
-        super(OverlapPatchEmbed, self).__init__()
+        super().__init__()
 
         self.proj = nn.Conv2d(in_c, embed_dim, kernel_size=3, stride=1, padding=1, bias=bias)
 
@@ -1175,7 +1162,7 @@ class OverlapPatchEmbed(nn.Module):
 ## H-L Unit
 class SpatialGate(nn.Module):
     def __init__(self):
-        super(SpatialGate, self).__init__()
+        super().__init__()
 
         self.spatial = nn.Conv2d(2, 1, kernel_size=7, padding=3, bias=False)
 
@@ -1191,7 +1178,7 @@ class SpatialGate(nn.Module):
 ## L-H Unit
 class ChannelGate(nn.Module):
     def __init__(self, dim):
-        super(ChannelGate, self).__init__()
+        super().__init__()
         self.avg = nn.AdaptiveAvgPool2d((1,1))
         self.max = nn.AdaptiveMaxPool2d((1,1))
 
@@ -1213,7 +1200,7 @@ class ChannelGate(nn.Module):
 ## Frequency Modulation Module (FMoM)
 class FreRefine(nn.Module):
     def __init__(self, dim):
-        super(FreRefine, self).__init__()
+        super().__init__()
 
         self.SpatialGate = SpatialGate()
         self.ChannelGate = ChannelGate(dim)
@@ -1233,7 +1220,7 @@ class FreRefine(nn.Module):
 ## Adaptive Frequency Learning Block (AFLB)
 class FreModule(nn.Module):
     def __init__(self, dim, num_heads, bias, in_dim=3):
-        super(FreModule, self).__init__()
+        super().__init__()
 
         self.conv = nn.Conv2d(in_dim, dim, kernel_size=3, stride=1, padding=1, bias=False)
         self.conv1 = nn.Conv2d(in_dim, dim, kernel_size=3, stride=1, padding=1, bias=False)
@@ -1433,7 +1420,7 @@ class AdaIR(nn.Module):
         decoder = True,
     ):
 
-        super(AdaIR, self).__init__()
+        super().__init__()
 
         self.patch_embed = OverlapPatchEmbed(inp_channels, dim)        
         self.decoder = decoder
@@ -1535,7 +1522,7 @@ def to_4d(x,h,w):
 
 class BiasFree_LayerNorm(nn.Module):
     def __init__(self, normalized_shape):
-        super(BiasFree_LayerNorm, self).__init__()
+        super().__init__()
         if isinstance(normalized_shape, numbers.Integral):
             normalized_shape = (normalized_shape,)
         normalized_shape = torch.Size(normalized_shape)
@@ -1551,7 +1538,7 @@ class BiasFree_LayerNorm(nn.Module):
 
 class WithBias_LayerNorm(nn.Module):
     def __init__(self, normalized_shape):
-        super(WithBias_LayerNorm, self).__init__()
+        super().__init__()
         if isinstance(normalized_shape, numbers.Integral):
             normalized_shape = (normalized_shape,)
         normalized_shape = torch.Size(normalized_shape)
@@ -1569,7 +1556,7 @@ class WithBias_LayerNorm(nn.Module):
 
 class LayerNorm(nn.Module):
     def __init__(self, dim, LayerNorm_type):
-        super(LayerNorm, self).__init__()
+        super().__init__()
         if LayerNorm_type =='BiasFree':
             self.body = BiasFree_LayerNorm(dim)
         else:
@@ -1583,7 +1570,7 @@ class LayerNorm(nn.Module):
 ## Gated-Dconv Feed-Forward Network (GDFN)
 class FeedForward(nn.Module):
     def __init__(self, dim, ffn_expansion_factor, bias):
-        super(FeedForward, self).__init__()
+        super().__init__()
 
         hidden_features = int(dim*ffn_expansion_factor)
 
@@ -1604,7 +1591,7 @@ class FeedForward(nn.Module):
 ## Multi-DConv Head Transposed Self-Attention (MDTA)
 class Attention(nn.Module):
     def __init__(self, dim, num_heads, bias):
-        super(Attention, self).__init__()
+        super().__init__()
         self.num_heads = num_heads
         self.temperature = nn.Parameter(torch.ones(num_heads, 1, 1))
 
@@ -1631,14 +1618,14 @@ class Attention(nn.Module):
 class resblock(nn.Module):
     def __init__(self, dim):
 
-        super(resblock, self).__init__()
+        super().__init__()
         # self.norm = LayerNorm(dim, LayerNorm_type='BiasFree')
 
         self.body = nn.Sequential(nn.Conv2d(dim, dim, kernel_size=3, stride=1, padding=1, bias=False),
                                   nn.PReLU(),
                                   nn.Conv2d(dim, dim, kernel_size=3, stride=1, padding=1, bias=False))
     def forward(self, x):
-        res = self.body((x))
+        res = self.body(x)
         res += x
         return res
 
@@ -1647,7 +1634,7 @@ class resblock(nn.Module):
 ## Resizing modules
 class Downsample(nn.Module):
     def __init__(self, n_feat):
-        super(Downsample, self).__init__()
+        super().__init__()
 
         self.body = nn.Sequential(nn.Conv2d(n_feat, n_feat//2, kernel_size=3, stride=1, padding=1, bias=False),
                                   nn.PixelUnshuffle(2))
@@ -1656,7 +1643,7 @@ class Downsample(nn.Module):
 
 class Upsample(nn.Module):
     def __init__(self, n_feat):
-        super(Upsample, self).__init__()
+        super().__init__()
 
         self.body = nn.Sequential(nn.Conv2d(n_feat, n_feat*2, kernel_size=3, stride=1, padding=1, bias=False),
                                   nn.PixelShuffle(2))
@@ -1667,7 +1654,7 @@ class Upsample(nn.Module):
 ## Transformer Block
 class TransformerBlock(nn.Module):
     def __init__(self, dim, num_heads, ffn_expansion_factor, bias, LayerNorm_type):
-        super(TransformerBlock, self).__init__()
+        super().__init__()
         self.norm1 = LayerNorm(dim, LayerNorm_type)
         self.attn = Attention(dim, num_heads, bias)
         self.norm2 = LayerNorm(dim, LayerNorm_type)
@@ -1682,7 +1669,7 @@ class TransformerBlock(nn.Module):
 ## Overlapped image patch embedding with 3x3 Conv
 class OverlapPatchEmbed(nn.Module):
     def __init__(self, in_c=3, embed_dim=48, bias=False):
-        super(OverlapPatchEmbed, self).__init__()
+        super().__init__()
         self.proj = nn.Conv2d(in_c, embed_dim, kernel_size=3, stride=1, padding=1, bias=bias)
     def forward(self, x):
         x = self.proj(x)
@@ -1692,7 +1679,7 @@ class OverlapPatchEmbed(nn.Module):
 ##---------- Prompt Gen Module -----------------------
 class PromptGenBlock(nn.Module):
     def __init__(self,prompt_dim=128,prompt_len=5,prompt_size = 96,lin_dim = 192):
-        super(PromptGenBlock,self).__init__()
+        super().__init__()
         self.prompt_param = nn.Parameter(torch.rand(1,prompt_len,prompt_dim,prompt_size,prompt_size))
         self.linear_layer = nn.Linear(lin_dim,prompt_len)
         self.conv3x3 = nn.Conv2d(prompt_dim,prompt_dim,kernel_size=3,stride=1,padding=1,bias=False)
@@ -1726,7 +1713,7 @@ class PromptIR(nn.Module):
         LayerNorm_type = 'WithBias',   ## Other option 'BiasFree'
         decoder = False,
     ):
-        super(PromptIR, self).__init__()
+        super().__init__()
         self.patch_embed = OverlapPatchEmbed(inp_channels, dim)
         self.decoder = decoder
         if self.decoder:
@@ -1828,13 +1815,13 @@ class PromptIR(nn.Module):
 
 class ch_shuffle_high_text(nn.Module):
     def __init__(self, ch_dim,num_heads,LayerNorm_type,ffn_expansion_factor, bias,lin_ch=512): 
-        super(ch_shuffle_high_text, self).__init__()
+        super().__init__()
         self.dim = ch_dim
         self.linear_layer1 = nn.Linear(lin_ch,lin_ch)
         self.linear_layer3 = nn.Linear(lin_ch,2*ch_dim) 
 # -----------------------------------------------------------------------
-        self.conv1x1   = nn.Conv2d(ch_dim, 2*ch_dim, kernel_size=1, stride=1, padding=0) # 
-        self.conv_out   = nn.Conv2d(2*ch_dim, ch_dim, kernel_size=1, stride=1, padding=0) # 
+        self.conv1x1   = nn.Conv2d(ch_dim, 2*ch_dim, kernel_size=1, stride=1, padding=0)
+        self.conv_out   = nn.Conv2d(2*ch_dim, ch_dim, kernel_size=1, stride=1, padding=0)
         self.norm1 = LayerNorm(ch_dim, LayerNorm_type)
         self.norm2 = LayerNorm(ch_dim, LayerNorm_type)
         self.norm3 = LayerNorm(ch_dim, LayerNorm_type)
@@ -1856,7 +1843,7 @@ class ch_shuffle_high_text(nn.Module):
 
 class Topm_CrossAttention_Restormer(nn.Module):
     def __init__(self, dim, num_heads, bias):
-        super(Topm_CrossAttention_Restormer, self).__init__()
+        super().__init__()
         self.num_heads = num_heads
         self.temperature = nn.Parameter(torch.ones(num_heads, 1, 1))
         self.kv = nn.Conv2d(dim, dim*2, kernel_size=1, bias=bias)
@@ -1907,7 +1894,7 @@ class ChannelShuffle_skip_textguaid(nn.Module):
         # decoder = False,
         dual_pixel_task = False        ## True for dual-pixel defocus deblurring only. Also set inp_channels=6
     ):
-        super(ChannelShuffle_skip_textguaid, self).__init__()    
+        super().__init__()    
         self.device = device        
 
         self.patch_embed = OverlapPatchEmbed(inp_channels, dim)
@@ -2007,7 +1994,7 @@ class Restormer(nn.Module):
         dual_pixel_task = False        ## True for dual-pixel defocus deblurring only. Also set inp_channels=6
     ):
 
-        super(Restormer, self).__init__()
+        super().__init__()
 
         self.patch_embed = OverlapPatchEmbed(inp_channels, dim)
 
