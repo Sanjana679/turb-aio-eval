@@ -85,6 +85,30 @@ tqdm = "*"
 [feature.eval.pypi-dependencies]
 pyiqa = "*"
 
+[feature.dctta.dependencies]
+python = "3.10.*"
+pytorch = "2.5.*"
+torchvision = "*"
+lightning = "2.4.*"
+numpy = "<2"
+pillow = "*"
+einops = "*"
+tqdm = "*"
+matplotlib = "*"
+scipy = "*"
+scikit-image = "*"
+opencv = "*"
+pyyaml = "*"
+natsort = "*"
+timm = "*"
+
+[feature.dctta.pypi-dependencies]
+ema-pytorch = "*"
+accelerate = "*"
+wandb = "*"
+Augmentor = "*"
+scikit-video = "*"
+
 [feature.adair.tasks]
 run-adair = { cmd = "python ../../runners/adair.py", cwd = "models/AdaIR", env = { PYTHONPATH = ".", PYTORCH_ENABLE_MPS_FALLBACK = "1", DEVICE = "mps"} }
 
@@ -101,9 +125,10 @@ run-promptir = { cmd = "python ../../runners/promptir.py", cwd = "models/PromptI
 run-r2r = { cmd = "python ../../runners/r2r.py", cwd = "models/R2R", env = { PYTHONPATH = ".", DEVICE = "mps" } }
 
 [environments]
-promptir = ["promptir"]          # torch 2.0 / Lightning 2.0 (era of the checkpoint); runs on MPS as-is
-adair    = ["adair"]             # torch 2.5: torch 2.0's MPS has no complex dtypes (AdaIR's FFT)
-moceir   = ["moceir"]            # torch 2.5; FFT + patch reshape run on CPU (see moce_ir.py ~L330)
-dod      = ["dod"]               # torch 2.5; checkpoints loaded with map_location="cpu" (MPS copy bug)
-r2r      = ["promptir", "r2r"]   # torch 2.0 + R2R extras; area_resize moves two resizes to CPU
-eval     = ["eval"]
+promptir        = ["promptir"]          # torch 2.0 / Lightning 2.0 (era of the checkpoint); runs on MPS as-is
+adair           = ["adair"]             # torch 2.5: torch 2.0's MPS has no complex dtypes (AdaIR's FFT)
+moceir          = ["moceir"]            # torch 2.5; FFT + patch reshape run on CPU (see moce_ir.py ~L330)
+dod             = ["dod"]               # torch 2.5; checkpoints loaded with map_location="cpu" (MPS copy bug)
+r2r             = ["promptir", "r2r"]   # torch 2.0 + R2R extras; area_resize moves two resizes to CPU
+eval            = ["eval"]
+dctta           = ["dctta"]

@@ -17,3 +17,8 @@ models/DOD/weights/*
 models/DOD/weights/**/*
 models/MoCE-IR/ckpt/**/*
 models/PromptIR/ckpt/**/*
+models/DCTTA/pretrain/*
+# DCTTA run outputs (RDDM checkpoints, result images, logs)
+**/results/
+**/train.log
+*.pt
