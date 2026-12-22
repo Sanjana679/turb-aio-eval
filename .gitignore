@@ -21,4 +21,4 @@ models/DCTTA/pretrain/*
 # DCTTA run outputs (RDDM checkpoints, result images, logs)
 **/results/
 **/train.log
-*.pt
+*.ptmodels/DCTTA/testdata/
