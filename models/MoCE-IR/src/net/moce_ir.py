@@ -321,17 +321,16 @@ class FFTAttention(nn.Module):
         kv = self.kv_dwconv(self.kv(x))
         k, v = kv.chunk(2, dim=1)
             
-        q = self.pad_and_rearrange(q)
-        k = self.pad_and_rearrange(k)
-            
-        # MPS is unreliable with complex FFTs on 6-D tensors: do this block on CPU, then move back
+        # MPS crashes on 6-D patch reshapes (forward merge and their gradients): run the whole
+        # patch -> FFT -> merge block on CPU, then move the result back
         dev = q.device
         fft_dev = torch.device("cpu") if dev.type == "mps" else dev
-        q_fft = torch.fft.rfft2(q.float().to(fft_dev))
-        k_fft = torch.fft.rfft2(k.float().to(fft_dev))
+        q = self.pad_and_rearrange(q.float().to(fft_dev))
+        k = self.pad_and_rearrange(k.float().to(fft_dev))
+        q_fft = torch.fft.rfft2(q)
+        k_fft = torch.fft.rfft2(k)
         out = q_fft * k_fft
         out = torch.fft.irfft2(out, s=(self.patch_size, self.patch_size))
-        
         out = self.rearrange_to_original(out, (h, w)).to(dev)
         
         out = self.norm(out)
