@@ -124,6 +124,9 @@ run-promptir = { cmd = "python ../../runners/promptir.py", cwd = "models/PromptI
 [feature.r2r.tasks]
 run-r2r = { cmd = "python ../../runners/r2r.py", cwd = "models/R2R", env = { PYTHONPATH = ".", DEVICE = "mps" } }
 
+[feature.dctta.tasks]
+run-dctta-promptir = { cmd = "python ../../runners/dctta_promptir.py", cwd = "models/PromptIR", env = { PYTHONPATH = ".:../..", PYTORCH_ENABLE_MPS_FALLBACK = "1", DEVICE = "mps" } }
+
 [environments]
 promptir        = ["promptir"]          # torch 2.0 / Lightning 2.0 (era of the checkpoint); runs on MPS as-is
 adair           = ["adair"]             # torch 2.5: torch 2.0's MPS has no complex dtypes (AdaIR's FFT)
