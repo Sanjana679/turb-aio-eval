@@ -73,6 +73,18 @@ scipy = "*"
 opencv = "*"
 torchmetrics = "*"
 
+[feature.eval.dependencies]
+python = "3.10.*"
+pytorch = "2.5.*"
+torchvision = "*"
+numpy = "<2"
+pillow = "*"
+scipy = "*"
+tqdm = "*"
+
+[feature.eval.pypi-dependencies]
+pyiqa = "*"
+
 [feature.adair.tasks]
 run-adair = { cmd = "python ../../runners/adair.py", cwd = "models/AdaIR", env = { PYTHONPATH = ".", PYTORCH_ENABLE_MPS_FALLBACK = "1", DEVICE = "mps"} }
 
@@ -94,3 +106,4 @@ adair    = ["adair"]             # torch 2.5: torch 2.0's MPS has no complex dty
 moceir   = ["moceir"]            # torch 2.5; FFT + patch reshape run on CPU (see moce_ir.py ~L330)
 dod      = ["dod"]               # torch 2.5; checkpoints loaded with map_location="cpu" (MPS copy bug)
 r2r      = ["promptir", "r2r"]   # torch 2.0 + R2R extras; area_resize moves two resizes to CPU
+eval     = ["eval"]
