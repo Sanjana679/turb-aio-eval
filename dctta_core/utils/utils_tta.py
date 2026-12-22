@@ -11,7 +11,7 @@ import logging
 import random
 import torch
 
-import utils.utils_image as util
+from . import utils_image as util
 # import utils.utils_blindsr as blindsr
 # import utils.utils_blindsr_plus as blindsr_plus
 

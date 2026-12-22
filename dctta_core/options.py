@@ -45,5 +45,5 @@ parser.add_argument('--compute_fisher', type=int, default=1, help='')###########
 parser.add_argument('--teacher_weight', type=float, default=5, help='the weight of the teacher degradation loss')
 parser.add_argument('--save_results', action='store_true', help='save output results')
 parser.add_argument('--save_dir', type=str, default="experiment/", help='checkpoint save path')
-options = parser.parse_args()
+options = parser.parse_args([])   # defaults only; runners parse the CLI
 

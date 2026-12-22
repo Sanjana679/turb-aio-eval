@@ -1,16 +1,18 @@
-import torch
-import torch.nn as nn
-from torch.nn.functional import mse_loss
+from pathlib import Path
 
-import torchvision
-from torch.nn import functional as F
-from torch import autograd as autograd
 import scipy.io as sio
+import torch
+import torchvision
+from torch import autograd as autograd
+from torch import nn
+from torch.nn import functional as F
+
+WAVELET_MAT = Path(__file__).resolve().parent.parent / "pretrain" / "wavelet.mat"
 
 class GANLoss(nn.Module):
     def __init__(self, use_lsgan=True, target_real_label=1.0, target_fake_label=0.0,
                      tensor=torch.FloatTensor):
-        super(GANLoss, self).__init__()
+        super().__init__()
         self.real_label = target_real_label
         self.fake_label = target_fake_label
         self.real_label_var = None
@@ -50,7 +52,7 @@ class GANLoss(nn.Module):
 
 class VGGFeatureExtractor(nn.Module):
     def __init__(self, feature_layer=[2,7,16,25,34], use_input_norm=True, use_range_norm=False):
-        super(VGGFeatureExtractor, self).__init__()
+        super().__init__()
         '''
         use_input_norm: If True, x: [0, 1] --> (x - mean) / std
         use_range_norm: If True, x: [0, 1] --> x: [-1, 1]
@@ -98,7 +100,7 @@ class PerceptualLoss(nn.Module):
     """
 
     def __init__(self, feature_layer=[2,7,16,25,34], weights=[0.1,0.1,1.0,1.0,1.0], lossfn_type='l1', use_input_norm=True, use_range_norm=False):
-        super(PerceptualLoss, self).__init__()
+        super().__init__()
         self.vgg = VGGFeatureExtractor(feature_layer=feature_layer, use_input_norm=use_input_norm, use_range_norm=use_range_norm)
         self.lossfn_type = lossfn_type
         self.weights = weights
@@ -132,8 +134,8 @@ class PerceptualLoss(nn.Module):
 
 
 class WaveletTransform(nn.Module): 
-    def __init__(self, scale=2, dec=True, params_path='/data2/tn/code/work_tta/DCTTA/pretrain/wavelet.mat', transpose=False, cdim=3):
-        super(WaveletTransform, self).__init__()
+    def __init__(self, scale=2, dec=True, params_path=WAVELET_MAT, transpose=False, cdim=3):
+        super().__init__()
         
         self.scale = scale
         self.dec = dec
@@ -148,9 +150,9 @@ class WaveletTransform(nn.Module):
         nc = cdim * ks * ks
         
         try:
-            self.dct = sio.loadmat(params_path)
+            self.dct = sio.loadmat(str(params_path))
         except:
-            self.dct = sio.loadmat(params_path.split('/')[-1])
+            self.dct = sio.loadmat(Path(params_path).name)    
         self.weight = nn.Parameter(torch.from_numpy(self.dct['rec%d' % self.ks])[:self.ks*self.ks])
         self.weight.requires_grad = False
         

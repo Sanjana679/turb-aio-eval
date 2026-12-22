@@ -1,39 +1,18 @@
+import logging
 import os
-import random
-import torch
-import torch.optim as optim
-import torch.nn.functional as F
-from torchvision import transforms
 from copy import deepcopy
-import utils.utils_tta as utils_tta
-import utils.utils_image as util
 
-from utils.loss_utils import PerceptualLoss,WaveletTransform
-
-from tqdm import tqdm
-import matplotlib.pyplot as plt
 # import utils.utils_blindsr_plus as blindsr_plus
 # import utils.basicsr_degradations as degradations
 # from utils.diffjpeg import DiffJPEG
-import numpy as np
-from utils.image_io import save_image_tensor
-import logging
-import subprocess
-from itertools import cycle
+import torch
+from torch import nn, optim
 from torchvision.transforms import RandomHorizontalFlip, RandomRotation
-import torch.nn as nn
+from tqdm import tqdm
+from .utils import utils_tta
+from .utils.loss_utils import PerceptualLoss, WaveletTransform
 
-
-
-
-
-
-
-
-
-
-
-
+DEVICE = torch.device(os.environ.get("DEVICE", "mps" if torch.backends.mps.is_available() else "cpu"))
 
 logger = logging.getLogger(__name__)
 
@@ -57,10 +36,10 @@ def configure_model(opt, model,airnet=False):
         for k, v in model.named_parameters():
             prefix = k.split('.')[0]  # 获取参数的前缀部分
             if any(tp in prefix for tp in train_params):
-                logger.info('train params: {}'.format(k))
+                logger.info(f'train params: {k}')
                 v.requires_grad = True
             else:
-                logger.info('freezing params: {}'.format(k))
+                logger.info(f'freezing params: {k}')
                 v.requires_grad = False  # 冻结其他层
 
 
@@ -156,7 +135,7 @@ def create_ema_model(model):
 
 
 
-class SRTTA():
+class SRTTA:
     def __init__(self, opt, model, optimizer, fisher=None, logger=None,airnet=False):
         self.opt = opt
         self.model = model
@@ -170,7 +149,7 @@ class SRTTA():
         self.G_lossfn_weight = 1.0
         self.P_lossfn_weight = 0.01
         self.RL_lossfn_weight = 0.1
-        self.device = torch.device("cuda")
+        self.device = DEVICE
         self.airnet = airnet
 
 
@@ -204,13 +183,13 @@ class SRTTA():
 
             self.test_time_adaptation(train_loader,input_img,img_name,degeneration_model,iteration,text_code)
 
-            input_img = input_img.cuda()
+            input_img = input_img.to(DEVICE)
             
             ##################EMA
             if self.E_decay > 0:
                 teacher_params = dict(self.model_teacher.named_parameters())
                 student_params = dict(self.model.named_parameters())
-                for k in teacher_params.keys():
+                for k in teacher_params:
                     teacher_params[k].data.mul_(self.E_decay).add_((student_params[k]), 
                                                                               alpha=1-self.E_decay)
             ##################EMA
@@ -405,8 +384,8 @@ class SRTTA():
 
         for idx, (filename,img_lr,clean_patch) in tqdm(enumerate(test_loaders,  start=1), total=len(test_loaders)):
 
-            img_lr = img_lr.cuda()
-            clean_patch = clean_patch.cuda()
+            img_lr = img_lr.to(DEVICE)
+            clean_patch = clean_patch.to(DEVICE)
             fisher_optimizer.zero_grad()
 
             tran_imgs, tran_ops = utils_tta.augment_transform(img_lr)

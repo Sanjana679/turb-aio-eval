@@ -1,15 +1,9 @@
-import os
-import sys
 
-current_dir = os.path.dirname(os.path.abspath(__file__))
+# RDDM_DIR = Path(__file__).resolve().parent
+# if str(RDDM_DIR) not in sys.path:
+#     sys.path.append(str(RDDM_DIR))   # sys.path entries must be strings
 
-# 将当前目录加入 sys.path
-sys.path.append(current_dir)
-
-from src.denoising_diffusion_pytorch import GaussianDiffusion
-from src.residual_denoising_diffusion_pytorch import (ResidualDiffusion,
-                                                      Trainer, Unet, UnetRes,
-                                                      set_seed)
+from .src.residual_denoising_diffusion_pytorch import ResidualDiffusion, Trainer, UnetRes
 
 
 class ResidualDiffusionModel:
